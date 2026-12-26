@@ -1,0 +1,14 @@
+[
+  {
+    "ts": "2026-12-26T22:34:38.784Z",
+    "ok": true,
+    "fallos": [],
+    "ms": {
+      "Claro y Grande — inicio": 180,
+      "Claro y Grande — talleres": 53,
+      "Claro y Grande — vigilancia": 51,
+      "CaMiCo": 237,
+      "Camima": 86
+    }
+  }
+]
