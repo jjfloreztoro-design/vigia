@@ -37,5 +37,17 @@
       "CaMiCo": 195,
       "Camima": 76
     }
+  },
+  {
+    "ts": "2026-12-26T22:39:48.499Z",
+    "ok": true,
+    "fallos": [],
+    "ms": {
+      "Claro y Grande — inicio": 203,
+      "Claro y Grande — talleres": 44,
+      "Claro y Grande — vigilancia": 25,
+      "CaMiCo": 221,
+      "Camima": 65
+    }
   }
 ]
