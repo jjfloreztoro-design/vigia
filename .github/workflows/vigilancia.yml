@@ -1,0 +1,93 @@
+name: Vigía — revisión de los sitios
+
+# Corre solo cada 30 minutos (la hora de GitHub es UTC; Bogotá es UTC-5).
+# También se puede lanzar a mano desde la pestaña Actions: "Run workflow".
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write # guardar el historial en el repositorio
+  issues: write # abrir y cerrar el aviso
+  pages: write # publicar el panel
+  id-token: write # lo pide actions/deploy-pages
+
+concurrency:
+  group: vigia
+  cancel-in-progress: false
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Comprobar los sitios
+        id: revision
+        continue-on-error: true
+        run: node vigia.mjs uptime
+
+      - name: Guardar el registro en el repositorio
+        if: always()
+        run: |
+          git config user.name "vigia"
+          git config user.email "vigia@users.noreply.github.com"
+          git add datos
+          if git diff --cached --quiet; then
+            echo "Sin cambios que guardar."
+          else
+            git commit -m "vigía: revisión $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
+            for intento in 1 2 3; do
+              git pull --rebase --autostash origin main && git push && break
+              echo "El push falló (intento $intento); reintento en 5 s."
+              sleep 5
+            done
+          fi
+
+      - name: Armar el panel
+        if: always()
+        run: node vigia.mjs panel
+
+      - name: Publicar el panel
+        if: always()
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Abrir el aviso si algo falló, cerrarlo si ya está bien
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create alerta --color B60205 --description "Un sitio no respondió bien" --force > /dev/null 2>&1 || true
+          numero=$(gh issue list --label alerta --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ "${{ steps.revision.outcome }}" = "failure" ]; then
+            if [ -n "$numero" ]; then
+              gh issue comment "$numero" --body-file datos/aviso.md
+            else
+              gh issue create --title "Un sitio dejó de responder bien" --label alerta --body-file datos/aviso.md
+            fi
+          elif [ -n "$numero" ]; then
+            gh issue comment "$numero" --body "Resuelto: la revisión del $(date -u +%Y-%m-%dT%H:%MZ) volvió a encontrar todos los sitios bien."
+            gh issue close "$numero"
+          fi
+
+      - name: Marcar la ejecución en rojo si hubo problemas
+        if: steps.revision.outcome == 'failure'
+        run: exit 1
+
+  publicar:
+    needs: revisar
+    if: always()
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4
