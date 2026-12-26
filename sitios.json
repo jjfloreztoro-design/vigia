@@ -25,11 +25,6 @@
       "nombre": "Camima",
       "url": "https://camico.enrutador-john.workers.dev/camima/",
       "debe_contener": "Camima"
-    },
-    {
-      "nombre": "PRUEBA DE FALLA (temporal)",
-      "url": "https://claroygrande.com/esta-pagina-no-existe-vigia/",
-      "debe_contener": "nada"
     }
   ],
   "accesibilidad": [
