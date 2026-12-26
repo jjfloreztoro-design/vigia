@@ -1,15 +1,15 @@
 {
-  "ts": "2026-12-26T22:34:38.784Z",
-  "ok": true,
-  "total": 5,
-  "fallos": 0,
+  "ts": "2026-12-26T22:36:12.782Z",
+  "ok": false,
+  "total": 6,
+  "fallos": 1,
   "sitios": [
     {
       "nombre": "Claro y Grande — inicio",
       "url": "https://claroygrande.com/",
       "ok": true,
       "status": 200,
-      "ms": 180,
+      "ms": 210,
       "motivo": ""
     },
     {
@@ -17,7 +17,7 @@
       "url": "https://claroygrande.com/talleres/",
       "ok": true,
       "status": 200,
-      "ms": 53,
+      "ms": 96,
       "motivo": ""
     },
     {
@@ -25,7 +25,7 @@
       "url": "https://claroygrande.com/vigilancia/",
       "ok": true,
       "status": 200,
-      "ms": 51,
+      "ms": 85,
       "motivo": ""
     },
     {
@@ -33,7 +33,7 @@
       "url": "https://camico.enrutador-john.workers.dev/",
       "ok": true,
       "status": 200,
-      "ms": 237,
+      "ms": 256,
       "motivo": ""
     },
     {
@@ -41,8 +41,16 @@
       "url": "https://camico.enrutador-john.workers.dev/camima/",
       "ok": true,
       "status": 200,
-      "ms": 86,
+      "ms": 128,
       "motivo": ""
+    },
+    {
+      "nombre": "PRUEBA DE FALLA (temporal)",
+      "url": "https://claroygrande.com/esta-pagina-no-existe-vigia/",
+      "ok": false,
+      "status": 404,
+      "ms": 27,
+      "motivo": "HTTP 404"
     }
   ]
 }

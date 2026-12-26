@@ -10,5 +10,20 @@
       "CaMiCo": 237,
       "Camima": 86
     }
+  },
+  {
+    "ts": "2026-12-26T22:36:12.782Z",
+    "ok": false,
+    "fallos": [
+      "PRUEBA DE FALLA (temporal)"
+    ],
+    "ms": {
+      "Claro y Grande — inicio": 210,
+      "Claro y Grande — talleres": 96,
+      "Claro y Grande — vigilancia": 85,
+      "CaMiCo": 256,
+      "Camima": 128,
+      "PRUEBA DE FALLA (temporal)": 27
+    }
   }
 ]
