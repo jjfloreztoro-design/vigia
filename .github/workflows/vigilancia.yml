@@ -64,17 +64,34 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh label create alerta --color B60205 --description "Un sitio no respondió bien" --force > /dev/null 2>&1 || true
-          numero=$(gh issue list --label alerta --state open --limit 1 --json number --jq '.[0].number // empty')
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          auth="Authorization: Bearer ${GH_TOKEN}"
+          json="Content-Type: application/json"
+
+          # la etiqueta "alerta" tiene que existir para poder filtrar por ella
+          curl -s -H "$auth" "$api/labels/alerta" | jq -e '.name' > /dev/null 2>&1 ||
+            curl -s -X POST -H "$auth" -H "$json" \
+              -d '{"name":"alerta","color":"B60205","description":"Un sitio no respondió bien"}' \
+              "$api/labels" > /dev/null
+
+          abierto=$(curl -s -H "$auth" "$api/issues?state=open&labels=alerta&per_page=1" | jq -r '.[0].number // empty')
+          echo "Aviso abierto encontrado: ${abierto:-ninguno}"
+
           if [ "${{ steps.revision.outcome }}" = "failure" ]; then
-            if [ -n "$numero" ]; then
-              gh issue comment "$numero" --body-file datos/aviso.md
+            jq -Rs '{body: .}' datos/aviso.md > /tmp/cuerpo.json
+            if [ -n "$abierto" ]; then
+              curl -s -X POST -H "$auth" -H "$json" -d @/tmp/cuerpo.json "$api/issues/${abierto}/comments" > /dev/null
+              echo "Comentario añadido al aviso #${abierto}."
             else
-              gh issue create --title "Un sitio dejó de responder bien" --label alerta --body-file datos/aviso.md
+              jq -Rs --arg t "Un sitio dejó de responder bien" '{title: $t, body: ., labels: ["alerta"]}' datos/aviso.md > /tmp/nuevo.json
+              curl -s -X POST -H "$auth" -H "$json" -d @/tmp/nuevo.json "$api/issues" | jq -r '"Aviso abierto: #" + (.number|tostring)'
             fi
-          elif [ -n "$numero" ]; then
-            gh issue comment "$numero" --body "Resuelto: la revisión del $(date -u +%Y-%m-%dT%H:%MZ) volvió a encontrar todos los sitios bien."
-            gh issue close "$numero"
+          elif [ -n "$abierto" ]; then
+            jq -Rn --arg b "Resuelto: la revisión del $(date -u +%Y-%m-%dT%H:%MZ) volvió a encontrar todos los sitios bien." '{body: $b}' > /tmp/cierre.json
+            curl -s -X POST -H "$auth" -H "$json" -d @/tmp/cierre.json "$api/issues/${abierto}/comments" > /dev/null
+            curl -s -X PATCH -H "$auth" -H "$json" -d '{"state":"closed"}' "$api/issues/${abierto}" | jq -r '"Aviso cerrado: #" + (.number|tostring) + " (" + .state + ")"'
+          else
+            echo "Todo bien y no había ningún aviso abierto."
           fi
 
       - name: Marcar la ejecución en rojo si hubo problemas
