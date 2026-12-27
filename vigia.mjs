@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Vigía — trabajos programados que corren gratis en GitHub Actions, sin el Mac de John.
 // Modos:
-//   node vigia.mjs uptime   comprueba que los sitios respondan y muestren lo que deben
 //   node vigia.mjs a11y     audita accesibilidad con axe-core en un Chrome headless
 //   node vigia.mjs panel    arma el panel (_site/) que se publica en GitHub Pages
+//
+// La disponibilidad de los sitios NO vive acá: la vigila el Worker de Cloudflare
+// (repositorio privado vigia-worker), con su propio panel y su aviso por correo.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, copyFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -11,7 +13,6 @@ const MODO = process.argv[2] || 'uptime';
 const DATOS = 'datos';
 const SALIDA = '_site';
 const TZ = 'America/Bogota';
-const MAX_HISTORIAL = 500; // ~10 días a una revisión cada 30 minutos
 const MAX_INFORMES = 30;
 
 const sitiosConf = JSON.parse(readFileSync('sitios.json', 'utf8'));
@@ -24,81 +25,6 @@ const normal = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 const asegurar = (d) => { if (!existsSync(d)) mkdirSync(d, { recursive: true }); };
 const leerJSON = (ruta, porDefecto) => { try { return JSON.parse(readFileSync(ruta, 'utf8')); } catch { return porDefecto; } };
 const escribirJSON = (ruta, obj) => { asegurar(join(ruta, '..')); writeFileSync(ruta, JSON.stringify(obj, null, 2) + '\n'); };
-
-// ---------------------------------------------------------------- uptime
-async function revisar() {
-  const ts = ahora();
-  const resultados = [];
-
-  for (const s of sitiosConf.sitios) {
-    const t0 = Date.now();
-    let status = 0;
-    let motivo = '';
-    let cuerpo = '';
-    try {
-      const r = await fetch(s.url, {
-        redirect: 'follow',
-        signal: AbortSignal.timeout(20000),
-        headers: { 'user-agent': 'Vigia-Claro-y-Grande/1.0 (+https://claroygrande.com)' },
-      });
-      status = r.status;
-      cuerpo = await r.text();
-    } catch (e) {
-      motivo = e.name === 'TimeoutError' ? 'sin respuesta en 20 s' : (e.cause && e.cause.code) || e.message;
-    }
-    const ms = Date.now() - t0;
-    let ok = !motivo && status >= 200 && status < 300;
-    if (ok && s.debe_contener && !normal(cuerpo).includes(normal(s.debe_contener))) {
-      ok = false;
-      motivo = `no aparece el texto esperado: "${s.debe_contener}"`;
-    }
-    if (!ok && !motivo) motivo = `HTTP ${status}`;
-    resultados.push({ nombre: s.nombre, url: s.url, ok, status, ms, motivo });
-  }
-
-  const fallos = resultados.filter((r) => !r.ok);
-  const estado = { ts, ok: fallos.length === 0, total: resultados.length, fallos: fallos.length, sitios: resultados };
-
-  asegurar(DATOS);
-  escribirJSON(join(DATOS, 'estado.json'), estado);
-
-  const historial = leerJSON(join(DATOS, 'historial.json'), []);
-  historial.push({
-    ts,
-    ok: estado.ok,
-    fallos: fallos.map((f) => f.nombre),
-    ms: Object.fromEntries(resultados.map((r) => [r.nombre, r.ms])),
-  });
-  escribirJSON(join(DATOS, 'historial.json'), historial.slice(-MAX_HISTORIAL));
-
-  const lineas = resultados.map(
-    (r) => `${r.ok ? 'OK   ' : 'FALLA'}  ${String(r.status).padEnd(3)} ${String(r.ms).padStart(6)} ms  ${r.nombre}${r.motivo ? ' — ' + r.motivo : ''}`
-  );
-  console.log(`Revisión ${fechaHora(ts)} (hora de Bogotá)`);
-  console.log(lineas.join('\n'));
-
-  if (fallos.length) {
-    const cuerpoAviso = [
-      `**${fallos.length} de ${resultados.length} sitios no respondieron bien.**`,
-      '',
-      `Revisión: ${fechaHora(ts)} (hora de Bogotá)`,
-      '',
-      '| Sitio | Qué pasó |',
-      '| --- | --- |',
-      ...fallos.map((f) => `| ${f.nombre} | ${f.motivo} |`),
-      '',
-      'El detalle completo queda en `datos/estado.json` y el historial en `datos/historial.json`.',
-      '',
-      'Esta revisión vuelve a correr sola en 30 minutos. Si ya se arregló, el aviso se cierra solo en la siguiente revisión en verde.',
-    ].join('\n');
-    writeFileSync(join(DATOS, 'aviso.md'), cuerpoAviso + '\n');
-    console.log(`\n${fallos.length} sitio(s) con problemas: la ejecución se marca como fallida y se abre un aviso.`);
-    process.exitCode = 1;
-  } else {
-    rmSync(join(DATOS, 'aviso.md'), { force: true });
-    console.log('\nTodo en orden.');
-  }
-}
 
 // ---------------------------------------------------------------- accesibilidad
 const PESO = { critical: 4, serious: 3, moderate: 2, minor: 1 };
@@ -173,36 +99,25 @@ async function auditar() {
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function panel() {
-  const estado = leerJSON(join(DATOS, 'estado.json'), null);
-  const historial = leerJSON(join(DATOS, 'historial.json'), []);
   const dirA11y = join(DATOS, 'accesibilidad');
   const informes = existsSync(dirA11y) ? readdirSync(dirA11y).filter((f) => f.endsWith('.json')).sort() : [];
   const a11y = informes.length ? leerJSON(join(dirA11y, informes[informes.length - 1]), null) : null;
 
-  const ok = estado ? estado.ok : false;
-  const color = estado ? (ok ? '#166534' : '#991b1b') : '#4b5563';
-  const fondoTarjeta = estado ? (ok ? '#dcfce7' : '#fee2e2') : '#f3f4f6';
-  const titulo = !estado ? 'Todavía sin datos' : ok ? 'Todo responde bien' : `${estado.fallos} sitio(s) con problemas`;
-
-  const filas = (estado?.sitios || [])
-    .map(
-      (s) => `<tr>
-      <td>${esc(s.nombre)}</td>
-      <td><span class="pildora ${s.ok ? 'bien' : 'mal'}">${s.ok ? 'Responde' : 'Falla'}</span></td>
-      <td class="num">${s.status || '—'}</td>
-      <td class="num">${s.ms} ms</td>
-      <td class="detalle">${esc(s.motivo || '')}</td>
-    </tr>`
-    )
-    .join('\n');
-
-  const ultimas = historial.slice(-48);
-  const tiras = ultimas
-    .map(
-      (h) =>
-        `<span class="tira ${h.ok ? 'bien' : 'mal'}" title="${esc(fechaHora(h.ts))}${h.fallos && h.fallos.length ? ' — falló: ' + esc(h.fallos.join(', ')) : ''}"></span>`
-    )
-    .join('');
+  const paginasOk = a11y ? a11y.paginas.filter((p) => p.ok).length : 0;
+  const caidas = a11y ? a11y.paginas.length - paginasOk : 0;
+  const totalWcag = a11y ? a11y.paginas.reduce((n, p) => n + (p.ok ? p.total : 0), 0) : 0;
+  const color = !a11y ? '#4b5563' : caidas ? '#991b1b' : totalWcag ? '#92400e' : '#166534';
+  const fondoTarjeta = !a11y ? '#f3f4f6' : caidas ? '#fee2e2' : totalWcag ? '#fef3c7' : '#dcfce7';
+  const titulo = !a11y
+    ? 'Todavía sin datos'
+    : caidas
+      ? `${caidas} página(s) no se pudieron auditar`
+      : totalWcag
+        ? `${totalWcag} elemento(s) con fallas de WCAG A/AA`
+        : 'Sin fallas de WCAG A/AA';
+  const cuando = a11y
+    ? 'Última auditoría: ' + fechaHora(a11y.ts) + ' (hora de Bogotá)'
+    : 'La primera auditoría corre a las 6:17 a.m. (hora de Bogotá).';
 
   let bloqueA11y = '<p class="detalle">Todavía no corrió la auditoría de accesibilidad. Corre todos los días a las 6:17 a.m. (hora de Bogotá).</p>';
   if (a11y) {
@@ -280,35 +195,25 @@ function panel() {
 </head>
 <body>
 <div class="ancho">
-  <h1>Vigía</h1>
-  <p>Lo que corre solo, sin el Mac prendido. Dos trabajos gratis en GitHub Actions: una revisión de los sitios cada 30 minutos y una auditoría de accesibilidad cada día.</p>
+  <h1>Accesibilidad</h1>
+  <p>Lo que corre solo, sin el Mac prendido: una auditoría de accesibilidad con axe-core sobre las páginas de claroygrande.com, todos los días a las 6:17 a.m. (hora de Bogotá).</p>
+  <p>La disponibilidad de los sitios no vive acá: tiene su propio panel en <a href="https://vigia.enrutador-john.workers.dev/">vigia.enrutador-john.workers.dev</a>, que revisa cada 30 minutos y avisa por correo.</p>
 
   <div class="tarjeta" role="status">
     <p class="estado">${esc(titulo)}</p>
-    <p class="cuando">${estado ? 'Última revisión: ' + esc(fechaHora(estado.ts)) + ' (hora de Bogotá)' : 'La primera revisión corre al publicar esto.'}</p>
+    <p class="cuando">${cuando}</p>
   </div>
 
-  <h2>Los sitios, ahora</h2>
-  <table>
-    <thead><tr><th>Sitio</th><th>Estado</th><th class="num">Código</th><th class="num">Respuesta</th><th>Qué pasó</th></tr></thead>
-    <tbody>${filas || '<tr><td colspan="5" class="detalle">Sin datos todavía.</td></tr>'}</tbody>
-  </table>
-
-  <h2>Las últimas 48 revisiones</h2>
-  <div class="tiras">${tiras || '<span class="detalle">Sin historial todavía.</span>'}</div>
-  <div class="leyenda"><span><i style="background:#16a34a"></i> respondió bien</span><span><i style="background:#dc2626"></i> falló</span></div>
-
-  <h2>Accesibilidad</h2>
+  <h2>La última auditoría</h2>
   ${bloqueA11y}
 
   <div class="pie">
     <h2 style="margin-top:0">Cómo funciona</h2>
     <ul>
       <li>Corre en <a href="https://github.com/jjfloreztoro-design/vigia/actions">GitHub Actions</a>, en un repositorio público: los minutos de máquina son gratis e ilimitados en repositorios públicos, así que no hay techo mensual ni cobro.</li>
-      <li>Si un sitio falla, la revisión se marca en rojo y se abre un aviso (<em>issue</em>) en el repositorio, que GitHub manda por correo.</li>
-      <li>Si GitHub desactiva el horario por 60 días sin actividad en el repositorio, cualquier cambio en el repositorio lo vuelve a encender. Las revisiones dejan un registro cada media hora, así que el repositorio nunca queda quieto.</li>
-      <li>Lista de sitios: <a href="https://github.com/jjfloreztoro-design/vigia/blob/main/sitios.json">sitios.json</a>. Datos crudos: <a href="datos/estado.json">estado.json</a> · <a href="datos/historial.json">historial.json</a>.</li>
-      <li>Hecho con herramientas gratuitas: <a href="https://github.com/dequelabs/axe-core">axe-core</a> (accesibilidad) y Chrome sin interfaz.</li>
+      <li>Motor: <a href="https://github.com/dequelabs/axe-core">axe-core</a> sobre Chrome sin interfaz, con las reglas WCAG 2.0, 2.1 y 2.2 niveles A y AA, más las de buenas prácticas aparte.</li>
+      <li>Páginas auditadas: <a href="https://github.com/jjfloreztoro-design/vigia/blob/main/sitios.json">sitios.json</a> (lista «accesibilidad»). Informes crudos: <a href="datos/accesibilidad/">datos/accesibilidad/</a>.</li>
+      <li>El horario diario lo dispara GitHub; si algún día se atrasa, el panel muestra la fecha real de la última auditoría, no la que debería haber sido.</li>
     </ul>
     <p class="detalle">Generado solo, sin intervención. Última vez que se armó esta página: ${esc(fechaHora(ahora()))} (hora de Bogotá).</p>
   </div>
@@ -333,7 +238,7 @@ function panel() {
 }
 
 // ---------------------------------------------------------------- arranque
-const modos = { uptime: revisar, a11y: auditar, panel };
+const modos = { a11y: auditar, panel };
 if (!modos[MODO]) {
   console.error(`Modo desconocido: ${MODO}. Usá uptime, a11y o panel.`);
   process.exit(2);
