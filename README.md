@@ -1,27 +1,23 @@
-# Vigía
+# Accesibilidad — Claro y Grande
 
-Trabajos que corren solos, gratis, sin el Mac prendido. Viven en GitHub Actions y publican un panel en GitHub Pages.
+Audita cada día, con axe-core, las páginas de claroygrande.com (WCAG 2.0/2.1/2.2, niveles A y AA) y publica el resultado en el panel: https://jjfloreztoro-design.github.io/vigia/
 
-- **Cada 30 minutos** (`vigilancia.yml`): revisa que los sitios respondan, que devuelvan 200 y que muestren el texto esperado. Si algo falla, marca la ejecución en rojo, abre un aviso en *Issues* (GitHub lo manda por correo) y lo cierra solo cuando todo vuelve a estar bien.
-- **Cada día a las 6:17 a.m. de Bogotá** (`accesibilidad.yml`): audita con axe-core las páginas de `sitios.json` → `accesibilidad`, cuenta incumplimientos WCAG A/AA y mejoras de buenas prácticas, y guarda el informe en `datos/accesibilidad/`.
-- **El panel**: https://jjfloreztoro-design.github.io/vigia/ — se rearma en cada revisión.
+La disponibilidad de los sitios no vive acá: la vigila el Worker de Cloudflare del repositorio privado `vigia-worker`, con su propio panel y su aviso por correo.
 
-## Cambiar la lista de sitios
+## Cambiar las páginas auditadas
 
-Editar `sitios.json`. Cada sitio tiene `nombre`, `url` y `debe_contener` (un texto que tiene que aparecer en la página; si no aparece, se cuenta como falla). Las páginas que se auditan están en `accesibilidad`.
+Editar `sitios.json`, lista `accesibilidad`.
 
 ## Correrlo a mano
 
-Pestaña **Actions** → elegir el trabajo → **Run workflow**.
+Pestaña **Actions** → «Accesibilidad — auditoría diaria» → **Run workflow**.
 
 ## Qué cuesta
 
-Nada. Los minutos de máquina de GitHub Actions son gratis e ilimitados en repositorios públicos, y GitHub Pages también. No hay tarjeta asociada ni límite mensual que se pueda agotar.
+Nada: repositorio público, minutos de GitHub Actions gratis e ilimitados, y GitHub Pages incluido.
 
 ## Archivos
 
-- `vigia.mjs` — los tres modos: `uptime`, `a11y`, `panel`.
-- `sitios.json` — qué se vigila.
-- `datos/estado.json` — la última revisión.
-- `datos/historial.json` — las últimas 500 revisiones.
+- `vigia.mjs` — modos `a11y` (audita) y `panel` (arma la página).
+- `sitios.json` — qué páginas se auditan.
 - `datos/accesibilidad/` — los últimos 30 informes diarios.
