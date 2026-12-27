@@ -1,32 +1,5 @@
 {
-  "_nota": "Editá esta lista cuando quieras. 'debe_contener' es un texto que tiene que aparecer en la página para darla por buena (sin mayúsculas ni tildes).",
-  "sitios": [
-    {
-      "nombre": "Claro y Grande — inicio",
-      "url": "https://claroygrande.com/",
-      "debe_contener": "Claro y Grande"
-    },
-    {
-      "nombre": "Claro y Grande — talleres",
-      "url": "https://claroygrande.com/talleres/",
-      "debe_contener": "talleres"
-    },
-    {
-      "nombre": "Claro y Grande — vigilancia",
-      "url": "https://claroygrande.com/vigilancia/",
-      "debe_contener": "vigilancia"
-    },
-    {
-      "nombre": "CaMiCo",
-      "url": "https://camico.enrutador-john.workers.dev/",
-      "debe_contener": "CaMiCo"
-    },
-    {
-      "nombre": "Camima",
-      "url": "https://camico.enrutador-john.workers.dev/camima/",
-      "debe_contener": "Camima"
-    }
-  ],
+  "_nota": "Páginas que se auditan cada día con axe-core. La disponibilidad de los sitios la vigila el Worker de Cloudflare (repositorio privado vigia-worker), no este repositorio.",
   "accesibilidad": [
     "https://claroygrande.com/",
     "https://claroygrande.com/talleres/",
