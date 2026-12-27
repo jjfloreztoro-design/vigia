@@ -1,7 +1,9 @@
-name: Vigía — auditoría de accesibilidad
+name: Accesibilidad — auditoría diaria
 
 # Corre solo una vez al día. 11:17 UTC = 6:17 a.m. en Bogotá (UTC-5).
 # También se puede lanzar a mano desde la pestaña Actions: "Run workflow".
+# Este repositorio hace SOLO la auditoría de accesibilidad. La disponibilidad de
+# los sitios la vigila el Worker de Cloudflare (repositorio privado vigia-worker).
 on:
   schedule:
     - cron: "17 11 * * *"
@@ -9,9 +11,11 @@ on:
 
 permissions:
   contents: write # guardar el informe en el repositorio
+  pages: write # publicar el panel
+  id-token: write # lo pide actions/deploy-pages
 
 concurrency:
-  group: vigia-accesibilidad
+  group: accesibilidad
   cancel-in-progress: false
 
 jobs:
@@ -35,6 +39,8 @@ jobs:
           /usr/bin/google-chrome --version || true
 
       - name: Auditar las páginas con axe-core
+        id: auditoria
+        continue-on-error: true
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node vigia.mjs a11y
@@ -55,3 +61,28 @@ jobs:
               sleep 5
             done
           fi
+
+      - name: Armar el panel
+        if: always()
+        run: node vigia.mjs panel
+
+      - name: Publicar el panel
+        if: always()
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Marcar la ejecución en rojo si una página no cargó
+        if: steps.auditoria.outcome == 'failure'
+        run: exit 1
+
+  publicar:
+    needs: auditar
+    if: always()
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4
