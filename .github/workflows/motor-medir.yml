@@ -1,0 +1,44 @@
+name: Motor — medir (manual)
+# Solo manual: no dispara con los pushes del proyecto que aloja este repositorio.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'URL a medir'
+        required: true
+        default: 'https://claroygrande.com/servicios/auditoria-web/'
+      chequeo:
+        description: 'Chequeo (foco)'
+        required: true
+        default: 'foco'
+      max:
+        description: 'Maximo de paradas'
+        required: false
+        default: '60'
+permissions:
+  contents: read
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar Playwright y Chromium
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.0
+          npx playwright install --with-deps chromium
+      - name: Autoprueba del motor (defectos conocidos y contados)
+        run: node motor/prueba/autoprueba.js
+      - name: Medir la pagina
+        run: node motor/medir.js "${{ inputs.chequeo }}" "${{ inputs.url }}" --max=${{ inputs.max }}
+      - name: Guardar evidencia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultado-${{ inputs.chequeo }}
+          path: |
+            /tmp/motor-salida/
+            /tmp/motor-autoprueba/
+          if-no-files-found: warn
