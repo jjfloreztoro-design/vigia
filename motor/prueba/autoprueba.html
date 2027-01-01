@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Autoprueba del motor — defectos conocidos y contados</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 40rem; }
+  .sin-foco:focus { outline: none !important; box-shadow: none !important; }
+  .bajo-contraste { color: #bbb; background: #fff; }
+  .oculto-visual { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<h1>Autoprueba del motor</h1>
+<p>Cada defecto de esta pagina esta contado. El motor tiene que encontrar exactamente estos y ninguno otro.</p>
+
+<!-- DEFECTO foco-1: enlace sin indicador de foco visible -->
+<p><a href="#uno" class="sin-foco" data-defecto="foco_sin_indicador">Enlace sin indicador de foco</a></p>
+
+<!-- DEFECTO foco-2: enlace fuera del orden de tabulacion (candidato que Tab nunca alcanza) -->
+<p><a href="#dos" tabindex="-1" data-defecto="foco_inalcanzable">Enlace que el teclado no alcanza</a></p>
+
+<!-- DEFECTO ax-1: boton sin nombre accesible (solo icono) -->
+<p><button data-defecto="boton_sin_nombre">&#128269;</button></p>
+
+<!-- DEFECTO contraste-1: texto con contraste bajo sobre blanco -->
+<p class="bajo-contraste" data-defecto="contraste_bajo">Texto con contraste bajo</p>
+
+<!-- DEFECTO alt-1: imagen que informa sin texto alterno -->
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" width="40" height="40" data-defecto="imagen_sin_alt"></p>
+
+<!-- DEFECTO form-1: campo sin etiqueta -->
+<p><input type="text" name="sin-etiqueta" data-defecto="campo_sin_etiqueta"></p>
+
+<!-- DEFECTO orden-1: el orden visual no sigue el orden del codigo -->
+<div style="display:flex; flex-direction:row-reverse; width: 20rem;">
+  <p data-defecto="orden_lectura">Primero en el codigo, segundo en pantalla.</p>
+  <p>Segundo en el codigo, primero en pantalla.</p>
+</div>
+
+<!-- DEFECTO reflujo-1: bloque que se sale del ancho a 320 px -->
+<p style="width: 600px" data-defecto="reflujo_desborde">Bloque de 600 px que no se adapta a 320 px.</p>
+
+<p><a href="#final">Enlace normal, con foco visible</a></p>
+<p><button>Boton normal</button></p>
+</body>
+</html>
